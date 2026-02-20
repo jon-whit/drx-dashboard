@@ -14,10 +14,47 @@ import {
 } from "recharts";
 import { ProviderGrossProfit } from "@/lib/types";
 
+/* Custom X-axis tick that renders first name / last name on separate lines */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function MultiLineXTick(props: any) {
+  const { x, y, payload } = props;
+  const name = String(payload?.value ?? "");
+  const spaceIdx = name.indexOf(" ");
+  const firstName = spaceIdx > -1 ? name.slice(0, spaceIdx) : name;
+  const lastName = spaceIdx > -1 ? name.slice(spaceIdx + 1) : "";
+
+  return (
+    <g transform={`translate(${x},${y}) rotate(-30)`}>
+      <text
+        x={0}
+        y={0}
+        dy={12}
+        textAnchor="end"
+        fontSize={11}
+        fill="#374151"
+      >
+        {firstName}
+      </text>
+      {lastName && (
+        <text
+          x={0}
+          y={0}
+          dy={26}
+          textAnchor="end"
+          fontSize={11}
+          fill="#374151"
+        >
+          {lastName}
+        </text>
+      )}
+    </g>
+  );
+}
+
 const COLORS_POSITIVE = "#10b981";
 const COLORS_NEGATIVE = "#ef4444";
 
-const PAGE_SIZE = 25;
+const PAGE_SIZE = 10;
 
 type SortDir = "desc" | "asc";
 
@@ -133,10 +170,9 @@ export default function ProfitByProviderChart({
           <CartesianGrid strokeDasharray="3 3" />
           <XAxis
             dataKey="name"
-            angle={-30}
-            textAnchor="end"
             height={80}
-            tick={{ fontSize: 12 }}
+            tick={MultiLineXTick}
+            interval={0}
           />
           <YAxis tickFormatter={(v) => `$${v.toLocaleString()}`} />
           <Tooltip

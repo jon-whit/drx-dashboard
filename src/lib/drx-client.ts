@@ -78,14 +78,18 @@ export async function getPrescriptionFills(
 }
 
 /**
- * Fetch ALL prescription fills for a date range by paginating through results.
+ * Fetch ALL prescription fills for a date range by paginating sequentially.
+ * The DRX API caps responses at 100 records regardless of the requested limit,
+ * so we paginate in chunks of 100 using offset.
+ * Deduplicates by fill ID to prevent double-counting across page boundaries.
  */
 export async function getAllPrescriptionFills(
   params: Omit<GetPrescriptionFillsParams, "limit" | "offset">
 ): Promise<PrescriptionFillsResponse["fills"]> {
-  const pageSize = 100;
+  const pageSize = 1000;
   let offset = 0;
-  let allFills: PrescriptionFillsResponse["fills"] = [];
+  const seenFillIds = new Set<number>();
+  const allFills: PrescriptionFillsResponse["fills"] = [];
 
   while (true) {
     const response = await getPrescriptionFills({
@@ -94,13 +98,23 @@ export async function getAllPrescriptionFills(
       offset,
     });
 
-    allFills = allFills.concat(response.fills);
+    for (const fill of response.fills) {
+      const fillId = fill.fill?.id;
+      if (fillId != null && seenFillIds.has(fillId)) {
+        continue;
+      }
+      if (fillId != null) {
+        seenFillIds.add(fillId);
+      }
+      allFills.push(fill);
+    }
 
-    if (allFills.length >= response.total || response.fills.length < pageSize) {
+    // Stop when we've reached the total or got an empty page
+    if (response.fills.length === 0 || offset + response.fills.length >= response.total) {
       break;
     }
 
-    offset += pageSize;
+    offset += response.fills.length;
   }
 
   return allFills;

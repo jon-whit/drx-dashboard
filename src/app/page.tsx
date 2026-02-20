@@ -1,7 +1,10 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useMemo } from "react";
 import DateRangePicker from "@/components/DateRangePicker";
+import ProviderSearch, {
+  ProviderOption,
+} from "@/components/ProviderSearch";
 import FillsByProviderChart from "@/components/FillsByProviderChart";
 import ProfitByProviderChart from "@/components/ProfitByProviderChart";
 import { ProviderFillCount, ProviderGrossProfit } from "@/lib/types";
@@ -30,10 +33,12 @@ export default function Dashboard() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [data, setData] = useState<DashboardData | null>(null);
+  const [selectedProviderIds, setSelectedProviderIds] = useState<number[]>([]);
 
   const fetchData = useCallback(async () => {
     setLoading(true);
     setError(null);
+    setSelectedProviderIds([]);
 
     try {
       const params = new URLSearchParams({
@@ -45,9 +50,7 @@ export default function Dashboard() {
       const result = await response.json();
 
       if (!response.ok) {
-        throw new Error(
-          result.error || `API error: ${response.status}`
-        );
+        throw new Error(result.error || `API error: ${response.status}`);
       }
 
       setData(result);
@@ -57,6 +60,37 @@ export default function Dashboard() {
       setLoading(false);
     }
   }, [startDate, endDate]);
+
+  // Build the provider options list for the search from the fills data
+  const providerOptions: ProviderOption[] = useMemo(() => {
+    if (!data) return [];
+    return data.fillsByProvider.map((p) => ({
+      doctorId: p.doctorId,
+      doctorName: p.doctorName,
+      npi: p.npi,
+    }));
+  }, [data]);
+
+  // Filter data by selected providers (if any are selected)
+  const filteredFills = useMemo(() => {
+    if (!data) return [];
+    if (selectedProviderIds.length === 0) return data.fillsByProvider;
+    return data.fillsByProvider.filter((p) =>
+      selectedProviderIds.includes(p.doctorId)
+    );
+  }, [data, selectedProviderIds]);
+
+  const filteredProfit = useMemo(() => {
+    if (!data) return [];
+    if (selectedProviderIds.length === 0) return data.profitByProvider;
+    return data.profitByProvider.filter((p) =>
+      selectedProviderIds.includes(p.doctorId)
+    );
+  }, [data, selectedProviderIds]);
+
+  const displayTotalFills = useMemo(() => {
+    return filteredFills.reduce((sum, p) => sum + p.fillCount, 0);
+  }, [filteredFills]);
 
   return (
     <div className="max-w-7xl mx-auto px-4 py-8">
@@ -101,19 +135,34 @@ export default function Dashboard() {
       {/* Dashboard Content */}
       {data && !loading && (
         <>
+          {/* Provider Search */}
+          <ProviderSearch
+            providers={providerOptions}
+            selectedIds={selectedProviderIds}
+            onChange={setSelectedProviderIds}
+          />
+
           {/* Summary Card */}
           <div className="bg-white rounded-lg shadow p-4 mb-6">
             <div className="flex items-center gap-6">
               <div>
-                <p className="text-sm text-gray-500">Total Prescriptions Filled</p>
+                <p className="text-sm text-gray-500">
+                  Total Prescriptions Filled
+                </p>
                 <p className="text-2xl font-bold text-gray-900">
-                  {data.totalFills.toLocaleString()}
+                  {displayTotalFills.toLocaleString()}
                 </p>
               </div>
               <div>
-                <p className="text-sm text-gray-500">Unique Providers</p>
+                <p className="text-sm text-gray-500">
+                  {selectedProviderIds.length > 0
+                    ? "Filtered Providers"
+                    : "Unique Providers"}
+                </p>
                 <p className="text-2xl font-bold text-gray-900">
-                  {data.totalProviders}
+                  {selectedProviderIds.length > 0
+                    ? filteredFills.length
+                    : data.totalProviders}
                 </p>
               </div>
               <div>
@@ -127,8 +176,8 @@ export default function Dashboard() {
 
           {/* Charts */}
           <div className="grid gap-6">
-            <FillsByProviderChart data={data.fillsByProvider} />
-            <ProfitByProviderChart data={data.profitByProvider} />
+            <FillsByProviderChart data={filteredFills} />
+            <ProfitByProviderChart data={filteredProfit} />
           </div>
         </>
       )}

@@ -24,8 +24,8 @@ export function aggregateFillsByProvider(
       existing.fillCount++;
     } else {
       map.set(doc.id, {
-        doctorName: `${doc.first_name} ${doc.last_name}`.trim(),
-        npi: doc.npi,
+        doctorName: `${doc.first_name ?? ""} ${doc.last_name ?? ""}`.trim() || "Unknown",
+        npi: doc.npi ?? "",
         fillCount: 1,
       });
     }
@@ -72,8 +72,8 @@ export function aggregateProfitByProvider(
       existing.cost += cost;
     } else {
       map.set(doc.id, {
-        doctorName: `${doc.first_name} ${doc.last_name}`.trim(),
-        npi: doc.npi,
+        doctorName: `${doc.first_name ?? ""} ${doc.last_name ?? ""}`.trim() || "Unknown",
+        npi: doc.npi ?? "",
         grossProfit: profit,
         revenue,
         cost,
